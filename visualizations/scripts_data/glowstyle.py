@@ -106,7 +106,7 @@ class Glow:
             sh.append(f'<polygon opacity="{hf:.2f}" points="{pts(hull(v.proj(s.floor(V))[0]))}"/>')
         return f'<g filter="url(#shadow)" fill="#000000" opacity="{0.075 if not s.D else 0.40}">{"".join(sh)}</g>'
 
-    def paper_shadow(s, v, strength=1.0):
+    def paper_shadow(s, v, strength=1.0, shade=1.0):
         """Shadow for white paper: broad soft shadow + tighter contact shadow under the nodes, and the
         highlighted node's light (and the core ring's, faintly) spilling onto the floor."""
         net, P = s.net, s.net.P
@@ -124,8 +124,8 @@ class Glow:
         C = [f'<polygon points="{bar_poly(i, j)}"/>' for i, j in hot] + [f'<polygon points="{node_poly(s.hl)}"/>']
         ring = [(i, j) for i, j in net.E if i in s.CORE and j in s.CORE and s.hl not in (i, j)]
         Cr = [f'<polygon points="{bar_poly(i, j)}"/>' for i, j in ring]
-        return (f'<g filter="url(#pshA)" fill="#33475a" opacity="{0.10 * strength:.3f}">{"".join(A)}</g>'
-                f'<g filter="url(#pshB)" fill="#2a3a4a" opacity="{0.10 * strength:.3f}">{"".join(B)}</g>'
+        return (f'<g filter="url(#pshA)" fill="#33475a" opacity="{0.10 * strength * shade:.3f}">{"".join(A)}</g>'
+                f'<g filter="url(#pshB)" fill="#2a3a4a" opacity="{0.10 * strength * shade:.3f}">{"".join(B)}</g>'
                 f'<g filter="url(#pshC)" fill="{s.core}" opacity="{0.10 * strength:.3f}">{"".join(Cr)}</g>'
                 f'<g filter="url(#pshC)" fill="{s.neon}" opacity="{0.30 * strength:.3f}">{"".join(C)}</g>')
 
@@ -134,6 +134,7 @@ class Glow:
         net = s.net; S, Z = v.proj(net.P); Rn = net.NODE_R * v.k(Z)
         out = []
         for k in range(len(net.P)):
+            if k in getattr(s, "SKIP", ()): continue
             rr = Rn[k] * (1.25 + 0.62 * math.sqrt(net.deg[k]))
             col = s.ACC if k == s.hl else (s.CORE_TXT if k in s.CORE else ("#8796a3" if not s.D else "#9fb0bf"))
             o = op * (1.6 if k == s.hl or k in s.NBS or k in s.CORE else 1.0)
@@ -158,6 +159,8 @@ class Glow:
             if nrm[1] > 0: nrm = -nrm
             p = m + nrm * 24
             out.append(s.text(p[0], p[1], label, size, "middle", s.ACC, style="italic", halo=6))
+            w_ = len(label) * size * 0.42
+            s.path_label_rect = (p[0] - w_ / 2 - 6, p[1] - size, p[0] + w_ / 2 + 6, p[1] + size * 0.4)   # keep names off it
         return "".join(out), S
 
     def ring_order(s):
@@ -219,6 +222,8 @@ class Glow:
             out.insert(0, f'<polygon points="{pts(sil)}" fill="{s.core}" fill-opacity="{0.22 * k:.3f}" stroke="{s.core}" stroke-opacity="{0.14 * k:.3f}" stroke-width="{wl*5:.1f}" stroke-linejoin="round" filter="url(#soft2)"/>')
             out.append(f'<polygon points="{pts(sil)}" fill="{s.core}" fill-opacity="{0.22 * k:.3f}"/>')
             out.append(line(pa, pb, s.core_lt, 0.45 * k, wl * 1.0))
+        elif frozenset((i, j)) in getattr(s, "STRUCT_E", ()) and s.hl not in (i, j):   # LBI-structure link: fine slate core
+            out.append(line(pa, pb, "#5d7393", 0.55 * k, wl * 1.1))
         if s.hl in (i, j):                              # neon light carried along the bar
             neon, neon_lt = s.neon, s.neon_lt
             src, dst = (pa, pb) if i == s.hl else (pb, pa)
@@ -350,7 +355,7 @@ class Glow:
         return np.vstack(pts_)
 
     def labels(s, v, bounds, avoid, big, small, hl_pill=True, ks=None, bold_core=False, only_hl=False, clear=None, sub=None,
-               only=None, soft=(), name_of=None):
+               only=None, soft=(), name_of=None, faint=(), sub_scale=0.68, near=()):
         """clear: obstacle points (see obstacle_points) -> labels are kept off the drawing."""
         """ks: nodes to name (default: highlighted node + neighbours); core nodes are named in champagne."""
         net, hl, line = s.net, s.hl, s.line
@@ -362,7 +367,7 @@ class Glow:
         soft = set(soft) | (set(s.NBS) if only is None else set())        # names in the softer accent colour
         name_of = name_of or (lambda k: net.NAME[k])
         if bold_core:                                   # certificate: neighbours big, core-only nodes small
-            size_of = lambda k: big + 4 if k == hl else (big if k in s.NBS else small)
+            size_of = lambda k: big + 4 if k == hl else (big if k in s.NBS else (small - 3 if k in faint else small))
             bold_of = lambda k: k == hl
         else:
             size_of = lambda k: big + 4 if k == hl else (big if net.deg[k] >= 5 else small)
@@ -374,14 +379,21 @@ class Glow:
             return [" ".join(w_[:cut]), " ".join(w_[cut:])]
         LINES = {k: split(name_of(k)) for k in ks}
         res = place_labels(S, Rn, ks, (lambda k: "\n".join(LINES[k][:-1] + [LINES[k][-1] + ("  " + sub(k) if sub else "")])),
-                           size_of, bold_of, bounds, avoid, segs2d, [], pad=(28, 1.5), obstacles=clear, em=s.EM)
+                           size_of, bold_of, bounds, avoid, segs2d, [], pad=(28, 1.5), obstacles=clear, em=s.EM, near=set(faint) | set(near))
         out = []
-        for k, t, r, anchor, size, bold in res:
+        for k, t, r, anchor, size, bold, route in res:
             hot, cor = k == hl, k in s.CORE
-            lc = s.neon_dk if hot else (s.CORE_TXT if cor else (hexmix(s.ACC, s.LEAD, 0.55) if not hl_pill and k in soft else s.LEAD))
-            if np.linalg.norm(anchor - S[k]) > 1:
-                dvec = unit(anchor - S[k]); start = S[k] + dvec * Rn[k] * 0.6
-                out.append(line(start, anchor, lc, 0.9 if cor else 1, (1.6 if hot else 1.2) * s.ls))
+            lc = s.neon_dk if hot else (s.CORE_TXT if cor else (hexmix(s.ACC, s.LEAD, 0.55) if not hl_pill and k in soft else
+                                                            (hexmix(s.LEAD, "#ffffff" if not s.D else "#0d1014", 0.35) if k in faint else s.LEAD)))
+            if np.linalg.norm(anchor - S[k]) > 1:                    # leader: horizontal / vertical / 45-degree pieces
+                pts_ = [np.asarray(p_, float) for p_ in route]
+                pts_[0] = S[k] + unit(pts_[1] - pts_[0]) * Rn[k] * 0.6; start = pts_[0]
+                pl_ = " ".join(f"{f2(p_[0])},{f2(p_[1])}" for p_ in pts_)
+                w_ = (1.6 if hot else 1.2) * s.ls
+                out.append(f'<polyline points="{pl_}" fill="none" stroke="{s.HALO}" stroke-opacity="0.85" stroke-width="{w_ + 3:.2f}" '
+                           f'stroke-linejoin="miter" stroke-linecap="butt"/>')
+                out.append(f'<polyline points="{pl_}" fill="none" stroke="{lc}" stroke-opacity="{0.9 if cor else 1}" stroke-width="{w_:.2f}" '
+                           f'stroke-linejoin="miter" stroke-linecap="round"/>')
                 out.append(f'<circle cx="{f2(start[0])}" cy="{f2(start[1])}" r="{(4.2 if hot else 3.4) * s.ls:.2f}" fill="{lc}"/>')
             cy = (r[1] + r[3]) / 2
             if hot and hl_pill:
@@ -394,8 +406,9 @@ class Glow:
                 if not hl_pill and hot: col = s.ACC                      # plain text in the highlight colour
                 elif cor: col = s.CORE_TXT
                 elif not hl_pill and k in soft: col = hexmix(s.ACC, s.TXT, 0.45)     # neighbours: softer
+                elif k in faint: col = s.TXT2                                         # two steps away: quieter
                 else: col = s.TXT
-                tail = (f'<tspan dx="{size * 0.35:.1f}" font-size="{size * 0.68:.1f}" font-style="italic" font-weight="normal" '
+                tail = (f'<tspan dx="{size * 0.35:.1f}" font-size="{size * sub_scale:.1f}" font-style="italic" font-weight="normal" '
                         f'fill="{s.TXT2}">{esc(sub(k))}</tspan>') if sub else ""
                 lines = LINES[k]; lh = size * 1.15
                 left = clear is not None and r[2] <= S[k][0]          # label left of its node: right-aligned

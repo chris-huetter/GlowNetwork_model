@@ -21,7 +21,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("model"); ap.add_argument("out", help="SVG file (single) or output folder (--all)")
 ap.add_argument("--names", default=os.path.join(HERE, "node_names.json"))
 ap.add_argument("--people", default=os.path.join(HERE, "people.json"))
-ap.add_argument("--awards", default=os.path.join(HERE, "_award_texts.csv"), help="sheet: File, Name, Role, Award title, Subtitle")
+ap.add_argument("--awards", default=next((p_ for p_ in (os.path.join(HERE, "_award_texts.csv"), os.path.join(HERE, "..", "_award_texts.csv"))
+                                         if os.path.exists(p_)), None), help="sheet: File, Name, Role, Award title, Subtitle")
+ap.add_argument("--construct", default="", help="construction nodes (e.g. LBI): drawn, but not counted as nodes of the network")
 ap.add_argument("--groups", default=os.path.join(HERE, "groups.json"), help="labs/units: top view = your group, side view = its bridges")
 g_ = ap.add_mutually_exclusive_group(required=True)
 g_.add_argument("--node", help="node name of the person"); g_.add_argument("--all", action="store_true")
@@ -33,11 +35,12 @@ ap.add_argument("--place-date", default="Vienna  ·  December 2026")
 ap.add_argument("--signed", default="LBI-NetMed")
 ap.add_argument("--dpi", type=int, default=450)
 ap.add_argument("--skip", default="", help="comma-separated node names to leave out with --all")
+ap.add_argument("--only", default="", help="comma-separated node names: with --all, render just these")
 ap.add_argument("--fonts", default="caslon", choices=["caslon", "bodoni", "hoefler", "didot", "avenir"], help="type pairing")
 ap.add_argument("--az", type=float, default=None, help="fix the camera azimuth (default: turned to the person)")
 ap.add_argument("--el", type=float, default=None)
 ap.add_argument("--dist", type=float, default=3400)
-ap.add_argument("--core", default="Andreas,Scientific Advisory Board,Barbara,Julia,Andre,Stefan Thurner,Jörg",
+ap.add_argument("--core", default="Andreas,Scientific Advisory Board,Barbara,Julia,André,Stefan Thurner,Jörg",
                 help="always highlighted and named: the LBI hexagon and Jörg")
 ap.add_argument("--node-scale", type=float, default=1.1); ap.add_argument("--bar-scale", type=float, default=0.9)
 ap.add_argument("--depth", type=float, default=None, help="fog: how much the back fades (0..1; default 0.72 dark, 0.42 white)")
@@ -49,7 +52,7 @@ SERIF = "'Hoefler Text', Baskerville, Georgia, serif"
 # type pairings: display font (title, award, citation, values), text font (labels, small caps, captions),
 # and average glyph widths (em) used for wrapping: citation italic, headline, text
 FONTS = {   # display, text, small-caps font (None: uppercase in the text font), em: citation italic, headline, text
-    "caslon": ("'Big Caslon', 'Hoefler Text', serif", "'Hoefler Text', Baskerville, serif", "'Bodoni 72 Smallcaps'", 0.42, 0.47, 0.45),
+    "caslon": ("'Big Caslon', 'Hoefler Text', serif", "'Hoefler Text', Baskerville, serif", "'Bodoni 72 Smallcaps'", 0.45, 0.47, 0.45),
     "bodoni": ("'Bodoni 72', Didot, serif", "'Bodoni 72', Didot, serif", "'Bodoni 72 Smallcaps'", 0.42, 0.46, 0.46),
     "hoefler": (SERIF, SERIF, None, 0.42, 0.45, 0.44),
     "didot": ("Didot, 'Bodoni 72', serif", "Avenir, 'Helvetica Neue', sans-serif", None, 0.45, 0.48, 0.48),
@@ -60,6 +63,16 @@ FD, FT, FSC, EM_CIT, EM_HEAD, EM_TXT = FONTS[a.fonts]
 FS = FSC or FT                                        # spaced caps: true small caps if the pairing has them
 SC = (lambda t: t) if FSC else (lambda t: t.upper())
 SCSP = 0.55 if FSC else 1.0                           # small caps need less letter-spacing
+
+def view_icon(cx, cy, r, face, ink, acc):
+    """Isometric cube: 'all' faces tinted (3D view), or the 'top' / 'side' face filled (orthographic views)."""
+    h = 0.866 * r
+    faces = ([(cx, cy - r), (cx + h, cy - r / 2), (cx, cy), (cx - h, cy - r / 2)],             # top
+             [(cx - h, cy - r / 2), (cx, cy), (cx, cy + r), (cx - h, cy + r / 2)],             # left
+             [(cx, cy), (cx + h, cy - r / 2), (cx + h, cy + r / 2), (cx, cy + r)])             # right
+    fill = {"all": (0.55, 0.22, 0.85), "top": (0.9, 0.0, 0.0), "side": (0.0, 0.0, 0.9)}[face]
+    return "".join(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in P_)}" fill="{acc}" fill-opacity="{op}" '
+                   f'stroke="{ink}" stroke-width="1.3" stroke-linejoin="round"/>' for P_, op in zip(faces, fill))
 
 def star(cx, cy, r, col, op=1.0):
     """Four-pointed twinkle star (concave sides)."""
@@ -72,10 +85,25 @@ HERO = (130, 150, 1660, 1950)                         # network area (labels may
 FIT = (420, 560, 1370, 1540)                          # the network itself: smaller, more air around it
 FIT_L = (400, 250, 1390, 1080)                        # white version: perspective above the top/side insets
 INS_T, INS_S = (150, 1440, 880, 1960), (930, 1440, 1660, 1960)
+LEG = (150, 1150, 1640, 1395)
+STRUCT_COL = "#5d7393"                                # LBI-structure links (slate)                         # white version: node legend strip under the 3D view
+NODE_TYPES = [   # label, node names (None = every person), what it is
+    ("person", None, "researchers, staff and fellows"),
+    ("mob", ["TransMed", "i2O", "QuantMed", "VR+Tech"], "Menche Lab subgroups: TransMed, i2O, QuantMed, VR+Tech"),
+    ("partners", ["Network Partners", "Partner Organisations", "Spinoffs"], "network partners, partner organisations, spin-offs"),
+    ("advisory board", ["Scientific Advisory Board"], "the Scientific Advisory Board"),
+    ("institute hub", ["LBI"], "LBI, the centre of the hexagon"),
+]
 X0, X1 = 1730, 2800                                   # text column
 
 net = Net(a.model, a.names, a.node_scale, 12.0, a.bar_scale)
 CORE = [net.index(n.strip()) for n in a.core.split(",") if n.strip()]
+CONSTRUCT = {net.index(n.strip()) for n in a.construct.split(",") if n.strip() in net.NAME}
+# link types: LBI structure (between structural nodes: hub, hexagon + director, mobs, partner nodes)
+# vs. group membership (a member to their lab head, mob or mentor)
+STRUCT_NODES = set(CORE) | {net.index(n) for n in ("LBI", "TransMed", "i2O", "QuantMed", "VR+Tech", "Network Partners",
+                                                    "Partner Organisations", "Spinoffs") if n in net.NAME}
+STRUCT_E = {frozenset(e) for e in net.E if e[0] in STRUCT_NODES and e[1] in STRUCT_NODES}
 people = {k: v for k, v in json.load(open(a.people, encoding="utf-8")).items() if not k.startswith("_")}
 
 def fold(s):
@@ -117,9 +145,12 @@ def load_awards(path):
 
 AWARDS = load_awards(a.awards)
 
-# ---------------------------------------------------------------- network metrics (whole network, 55 nodes)
-G = nx.Graph(); G.add_nodes_from(range(len(net.P))); G.add_edges_from(net.E)
-_N = len(net.P)
+# ---------------------------------------------------------------- network metrics (whole network without construction nodes)
+G = nx.Graph(); G.add_nodes_from(k for k in range(len(net.P)) if k not in CONSTRUCT)
+G.add_edges_from((i, j) for i, j in net.E if i not in CONSTRUCT and j not in CONSTRUCT)
+assert nx.is_connected(G), "network falls apart without the construction nodes"
+net.deg = np.array([G.degree(k) if k in G else 0 for k in range(len(net.P))])   # k everywhere = network degree
+_N = G.number_of_nodes()
 _SP = dict(nx.all_pairs_shortest_path_length(G))
 METRICS = [   # key, label, values, higher-is-better, value format, caption(node)
     ("deg", "Degree", {k: G.degree(k) for k in G}, True, "{:.0f}",
@@ -145,11 +176,14 @@ COMM_FILL = ["#c9d8ea", "#e7d9c4", "#d2e5d3", "#ead0dc", "#d9d4ee", "#e9e3c2", "
 # groups (labs, units): groups.json, file order = home group first
 NIDX = {n_: i for i, n_ in enumerate(net.NAME)}
 GROUPS = []                                   # (name, lead index or None, member set incl. lead)
+GROUP_ALSO = {}                               # group -> (number of lab members outside the model, their affiliation)
 for gname_, gd_ in json.load(open(a.groups, encoding="utf-8"))["groups"].items():
     names_ = [gd_["lead"]] + gd_["members"]
     bad_ = [n_ for n_ in names_ if n_ not in NIDX]
     if bad_: print(f"groups.json: {gname_}: unknown node(s) {', '.join(bad_)}")
-    GROUPS.append((gname_, NIDX.get(gd_["lead"]), {NIDX[n_] for n_ in names_ if n_ in NIDX}))
+    lead_ = NIDX.get(gd_["lead"])
+    GROUP_ALSO[gname_] = (len([n_ for n_ in gd_.get("also", []) if n_.strip()]), gd_.get("also_at", "elsewhere"))
+    GROUPS.append((gname_, None if lead_ in CONSTRUCT else lead_, {NIDX[n_] for n_ in names_ if n_ in NIDX and NIDX[n_] not in CONSTRUCT}))
 
 def groups_of(k):
     return [gi for gi, gr in enumerate(GROUPS) if k in gr[2]]
@@ -209,6 +243,65 @@ def wrap(t, size, width, em=0.42):
         else: cur = cand
     return lines + ([cur] if cur else [])
 
+def node_legend(g, T, T2, ACC):
+    """Legend under the 3D view: node types, node size (links x role), link types (structure vs. membership), degree."""
+    x0, y0, x1, y1 = LEG
+    out = [g.line((x0, y0), (x1, y0), "#7d8c99", 0.35, 1)]
+    hd = lambda x, t: out.append(g.text(x, y0 + 30, SC(t), 19 if FSC else 15, "start", T2, spacing=5 * SCSP, font=FS))
+    note = lambda x, y, t, w: [out.append(g.text(x, y + i_ * 19, ln, 15, "start", T2, font=FT, style="italic"))
+                               for i_, ln in enumerate(wrap(t, 15, w, 0.40))]
+    row = lambda x, y, lab, what: out.append(g.text(x, y, lab, 17, "start", T, font=FT,
+                                  tail=f'<tspan dx="7" font-size="14.5" fill="{T2}" font-style="italic">{esc(what)}</tspan>'))
+    named = {n for _, ns, _ in NODE_TYPES if ns for n in ns}
+    R = dict(zip(net.NAME, net.NODE_R))
+    small, mid, big = (sorted(set(np.round(net.NODE_R, 1))) + [0, 0, 0])[:3]
+    rs = lambda r_: 4.0 + (r_ - small) / max(big - small, 1e-9) * 8.0
+    dy = 29
+    # 1 node types
+    cx = x0
+    hd(cx, "Node types")
+    for n_, (lab, names, what) in enumerate(NODE_TYPES):
+        members = [n for n in net.NAME if (n not in named and people.get(n, {}).get("person"))] if names is None else names
+        y = y0 + 62 + n_ * dy
+        core_like = all(net.NAME.index(n) in CORE for n in members if n in net.NAME)
+        r_ = rs(np.median([R[n] for n in members if n in R]))
+        out.append(f'<circle cx="{cx + 12}" cy="{y - 5}" r="{r_:.1f}" fill="{g.core if core_like else "#ffffff"}" '
+                   f'fill-opacity="{0.85 if core_like else 1}" stroke="{g.core if core_like else "#7d8c99"}" stroke-width="1.1"/>')
+        row(cx + 32, y, lab, f"{len(members)} · {what}")
+    # 2 node size = links x role
+    cx = x0 + 470
+    hd(cx, "Node size")
+    for n_, (r_m, lab, what) in enumerate([(big, "large", "director, head of the largest lab"),
+                                          (mid, "medium", "LBI hexagon (PIs, board) and mobs"),
+                                          (small, "small", "members, partners, LBI hub")]):
+        y = y0 + 62 + n_ * dy
+        out.append(f'<circle cx="{cx + 12}" cy="{y - 5}" r="{rs(r_m):.1f}" fill="#ffffff" stroke="#7d8c99" stroke-width="1.1"/>')
+        row(cx + 32, y, lab, what)
+    note(cx, y0 + 62 + 3 * dy - 2, "size combines degree (network structure) with the place in the LBI hierarchy (function)", 330)
+    # 3 link types
+    cx = x0 + 850
+    hd(cx, "Link types")
+    y = y0 + 62
+    out.append(g.line((cx, y - 5), (cx + 34, y - 5), "#c9d3db", 1, 5) + g.line((cx, y - 5), (cx + 34, y - 5), STRUCT_COL, 0.9, 1.6))
+    row(cx + 46, y, "LBI structure", "hub, hexagon, lab head to mobs")
+    y += dy
+    out.append(g.line((cx, y - 5), (cx + 34, y - 5), "#c9d3db", 1, 5) + g.line((cx, y - 5), (cx + 34, y - 5), "#ffffff", 0.9, 1.2))
+    row(cx + 46, y, "group member", "member to lab head, mob or mentor")
+    note(cx, y + 26, "Menche Lab is hierarchical: Jörg links to the mobs, members to their mob. "
+                     "Rendeiro, Guthrie and Geist labs have no subgroups: star-shaped, the head links every member.", 360)
+    # 4 degree rings
+    cx = x0 + 1265
+    hd(cx, "Degree k")
+    rn = 4.2; xx = cx + 4
+    for k_ in (1, 3, 12):
+        rr = rn * (1.25 + 0.62 * math.sqrt(k_)) * 2.0
+        out.append(f'<circle cx="{xx + rr:.1f}" cy="{y0 + 88:.1f}" r="{rr:.1f}" fill="none" stroke="#8796a3" stroke-width="1.1"/>'
+                   f'<circle cx="{xx + rr:.1f}" cy="{y0 + 88:.1f}" r="2.6" fill="#8796a3"/>')
+        out.append(g.text(xx + rr, y0 + 88 + rr + 20, f"k = {k_}", 14.5, "middle", T2, font=FT, style="italic"))
+        xx += 2 * rr + 14
+    note(cx, y0 + 62 + 4 * dy - 4, "ring \u221d \u221ak: number of direct links", 210)
+    return "".join(out)
+
 def certificate(name):
     hl = net.index(name); p = dict(people.get(name, {})); aw = AWARDS.get(name, {})
     for key in ("full_name", "role", "citation"):
@@ -219,6 +312,9 @@ def certificate(name):
              core=CORE, depth=a.depth if a.depth is not None else (0.42 if a.light else 0.72),
              dof=a.dof if a.dof is not None else (1.4 if a.light else 2.6), line_scale=1.0 if a.light else 0.8)
     g.EM = EM_TXT                                      # label widths measured for the text font
+    g.SKIP = CONSTRUCT                                 # construction nodes: no degree ring, not a neighbour
+    g.STRUCT_E = STRUCT_E                              # LBI-structure links: drawn with a fine slate core
+    g.NB = [k for k in g.NB if k not in CONSTRUCT]; g.NBS = set(g.NB)
     NB, deg = g.NB, net.deg
     L = a.light
     T, T2, TC, FR = ("#1c2630", "#5d6975", "#3a4652", "#7d8c99") if L else ("#eef2f5", "#9eabb7", "#c3ccd5", "#9fb4c4")
@@ -246,30 +342,40 @@ def certificate(name):
     v.fit(net.P, fit)                                  # ... but centre the network itself, shadow falls below
     ring = g.ring_order() if L else []
     if L:
-        body.append(g.paper_shadow(v))
+        body.append(g.paper_shadow(v, shade=1.8))         # grey floor shadow a bit stronger; the glow unchanged
         body += g.scene(v, extra=[g.pane(v, ring)] if ring else [])
     else:
         body.append(g.floor_shadow(v))
         body += g.scene(v)
-    kx, ky = (HERO[0] + 50, HERO[1] + 70) if L else (HERO[0] + 70, HERO[3] - 92)
-    key_r = (kx - 20, ky - 40, kx + 520, ky + (210 if L else 60))
+    kx, ky = (HERO[0] + 50, HERO[1] + 100) if L else (HERO[0] + 70, HERO[3] - 92)
+    key_r = (kx - 20, ky - (85 if L else 40), kx + 520, ky + (210 if L else 60))
+    if L:                                              # "3D view" heading, same family as the top / side view titles
+        body.append(view_icon(kx + 8, ky - 60, 13, "all", T2, ACC))
+        body.append(g.text(kx + 38, ky - 52, SC("3D view"), 22 if FSC else 18, "start", T2, spacing=6 * SCSP, font=FS))
     lab_b = (HERO[0] + 20, HERO[1] + 20, HERO[2] + 40, (INS_T[1] - 40) if L else HERO[3] - 20)
     # network-science layer: degree rings, second-degree shell, shortest path to the hub
-    extra_obs = []
+    extra_obs, shell2, path = [], [], []
     if L:
         body.append(g.degree_rings(v))
         shell2 = [j for j, d in _SP[hl].items() if d == 2]
         body.append(g.shell_marks(v, shell2))
         tgt = net.NAME.index(a.path_to) if a.path_to and a.path_to in net.NAME else None
         if tgt is not None and tgt != hl:
-            path = nx.shortest_path(G, hl, tgt)
-            svg_p, Sp = g.path_overlay(v, path, f"d = {len(path) - 1}")
-            body.append(svg_p); extra_obs.append(Sp)
+            paths = list(nx.all_shortest_paths(G, hl, tgt))          # every shortest path, all highlighted
+            d_ = len(paths[0]) - 1
+            for i_, pth in enumerate(paths):
+                svg_p, Sp = g.path_overlay(v, pth, (f"d = {d_}" + (f"  ·  {len(paths)} paths" if len(paths) > 1 else "")) if i_ == 0 else None)
+                body.append(svg_p); extra_obs.append(Sp)
+            path = [hl] + sorted({x for pth in paths for x in pth[1:-1]}) + [tgt]
     clear = g.obstacle_points(v, [v.proj(net.P[ring])[0]] if ring else [])
     for Sp in extra_obs:                               # keep labels off the path too
         t_ = np.linspace(0, 1, 40)[:, None]
         clear = np.vstack([clear] + [Sp[i] + (Sp[i + 1] - Sp[i]) * t_ for i in range(len(Sp) - 1)])
-    body += g.labels(v, lab_b, [key_r], 24, 21, ks=sorted(CORE, key=lambda k: net.NAME[k]),
+    # every marked node is named: neighbours, hexagon + Jörg, the path's stops, then the two-steps-away shell (faint)
+    lab_ks = list(dict.fromkeys(sorted(CORE, key=lambda k: net.NAME[k]) + path[1:-1] + sorted(shell2, key=lambda k: -net.deg[k])))
+    avoid_p = [key_r] + ([g.path_label_rect] if getattr(g, "path_label_rect", None) else []) + ([LEG] if L else [])
+    if L: body.append(node_legend(g, T, T2, ACC))
+    body += g.labels(v, lab_b, avoid_p, 24, 21, ks=lab_ks, faint=set(shell2) - set(CORE) - set(path), near=set(path[1:-1]) - set(CORE),
                      bold_core=True, hl_pill=False, clear=clear, sub=(lambda k: f"k={net.deg[k]}") if L else None)
     for n_, (c_, lab) in enumerate(((ACC, "your node"), (g.core, "LBI hexagon and Jörg"))):
         body.append(f'<circle cx="{kx + 8}" cy="{ky + n_ * 38 - 7}" r="7" fill="{c_}"/>')
@@ -285,16 +391,11 @@ def certificate(name):
         if a.path_to:
             yk += 38
             body.append(g.line((kx - 4, yk - 7), (kx + 20, yk - 7), ACC, 1, 2.4, ' stroke-dasharray="6 4"'))
-            body.append(g.text(kx + 30, yk, f"shortest path to {a.path_to},  d = hops", 22, "start", T2, spacing=1, font=FT, style="italic"))
+            body.append(g.text(kx + 30, yk, f"shortest path(s) to {a.path_to},  d = hops", 22, "start", T2, spacing=1, font=FT, style="italic"))
 
     # ------------------------------------------------ top + side view (white version), turned with the camera
     if L:
-        azr = math.radians(az)
-        VS = View(-np.array([math.cos(azr), math.sin(azr), 0.0]))          # elevation, looking the camera's way
-        VT = View([0, 0, -1], rgt=VS.rgt)                                   # plan, sharing the horizontal axis
         inner = lambda R_: (R_[0] + 50, R_[1] + 70, R_[2] - 50, R_[3] - 50)
-        Fc = min(VT.fit(net.P, inner(INS_T)), VS.fit(net.P, inner(INS_S)))       # fitted to the nodes, shared scale
-        VT.fit(net.P, inner(INS_T), F=Fc); VS.fit(net.P, inner(INS_S), F=Fc)
         dof, depth = g.dof, g.depth; g.dof, g.depth = 0, 0.3
         gname, glead, gmem = home_group(hl)
         also = [GROUPS[gi] for gi in groups_of(hl)[1:]]
@@ -305,20 +406,56 @@ def certificate(name):
         for j in sorted({j for _, j in b_own + b_grp}, key=lambda j: (j != home_group(j)[1], -net.deg[j])):
             reached.setdefault(home_group(j)[0] if groups_of(j) else net.NAME[j], j)
         CORE_TXT_L = g.CORE_TXT
-        tw_ = lambda t_, size_: len(t_) * size_ * 0.36          # italic legend text
+        try:                                       # italic legend text, measured with the real face where it exists
+            from PIL import ImageFont
+            _fi = ImageFont.truetype("/System/Library/Fonts/Supplemental/Hoefler Text.ttc", 100, index=2)
+            tw_ = lambda t_, size_: _fi.getlength(t_) * size_ / 100 + 4
+        except Exception:
+            tw_ = lambda t_, size_: len(t_) * size_ * 0.43
         rep_name = {k: gn for gn, k in reached.items()}
+        # side view direction: the elevation (and with it the plan's orientation) where the highlighted nodes stand
+        # apart best; ties go to the camera's own direction
+        K_side = {hl} | set(gmem) | {j for _, j in b_own + b_grp}
+        def crowding(vv, R_, K):
+            vv.fit(net.P, inner(R_))
+            S2, Z2 = vv.proj(net.P); r = np.maximum(5.5, net.NODE_R * vv.k(Z2) * 1.05) + 4
+            w = np.full(len(S2), 0.25); w[list(K)] = 1.0
+            sc = 0.0
+            for i in K:
+                ov = np.clip(r + r[i] + 8 - np.linalg.norm(S2 - S2[i], axis=1), 0, None); ov[i] = 0
+                sc += float((ov * w).sum())
+            return sc
+        best_s = None
+        for az_s in range(0, 360, 10):
+            azr = math.radians(az_s)
+            VS_ = View(-np.array([math.cos(azr), math.sin(azr), 0.0])); VT_ = View([0, 0, -1], rgt=VS_.rgt)
+            dturn = abs((az_s - az + 180) % 360 - 180)
+            sc = crowding(VS_, INS_S, K_side) + 0.5 * crowding(VT_, INS_T, {hl} | set(gmem)) + 0.02 * dturn
+            if best_s is None or sc < best_s[0]: best_s = (sc, VS_, VT_)
+        _, VS, VT = best_s
+        Fc = min(VT.fit(net.P, inner(INS_T)), VS.fit(net.P, inner(INS_S)))       # fitted to the nodes, shared scale
+        VT.fit(net.P, inner(INS_T), F=Fc); VS.fit(net.P, inner(INS_S), F=Fc)
         tint = hexmix(ACC, "#ffffff", 0.88)
         pts = lambda P_: " ".join(f"{x:.1f},{y:.1f}" for x, y in P_)
         views = ((VT, INS_T, "Top view", "group"), (VS, INS_S, "Side view", "bridges"))
         for vv, R_, title, kind in views:
+            hdr_h = 50                             # header band kept free of labels
             body.append(g.line((R_[0], R_[1]), (R_[2], R_[1]), FR, 0.6, 1))
-            body.append(g.text(R_[0], R_[1] + 36, SC(title), 22 if FSC else 18, "start", T2, spacing=6 * SCSP, font=FS))
+            body.append(view_icon(R_[0] + 12, R_[1] + 28, 12, "top" if kind == "group" else "side", T2, ACC))
+            body.append(g.text(R_[0] + 38, R_[1] + 36, SC(title), 22 if FSC else 18, "start", T2, spacing=6 * SCSP, font=FS))
             S2, Z2 = vv.proj(net.P); R2 = net.NODE_R * vv.k(Z2)
+            # orthographic views as flat technical drawings on a pale gridded panel (the 3D view is the rendered one)
+            px0, py0, px1, py1 = R_[0], R_[1] + 52, R_[2], R_[3] - 36
+            body.append(f'<rect x="{px0}" y="{py0}" width="{px1 - px0}" height="{py1 - py0}" rx="4" fill="#f4f7fa"/>')
+            body.append("".join(g.line((x_, py0), (x_, py1), "#dfe6ec", 1, 0.7) for x_ in np.arange(px0 + 30, px1, 30)) +
+                        "".join(g.line((px0, y_), (px1, y_), "#dfe6ec", 1, 0.7) for y_ in np.arange(py0 + 30, py1, 30)))
             under, over = [], []
             dot = lambda k, r_, fill, sw=1.2: f'<circle cx="{S2[k][0]:.1f}" cy="{S2[k][1]:.1f}" r="{r_:.1f}" fill="{fill}" stroke="#ffffff" stroke-width="{sw}"/>'
             rr = lambda k: max(5.5, R2[k] * 1.05)
             if kind == "group":                    # your group: tinted area with a fine rim, its members and inner ties
-                head = f"{gname}  ·  {len(gmem)} member{'s' if len(gmem) != 1 else ''}"
+                n_out, at_ = GROUP_ALSO.get(gname, (0, ""))
+                n_all = len(gmem) + n_out
+                head = f"{gname}  ·  {n_all} member{'s' if n_all != 1 else ''}" + (f":  {len(gmem)} LBI,  {n_out} {at_}" if n_out else "")
                 for gr in also:                    # other groups you belong to: dashed outline only
                     hp = hull(S2[list(gr[2])]) if len(gr[2]) >= 3 else S2[list(gr[2])]
                     under.append(f'<polygon points="{pts(hp)}" fill="none" stroke="{CORE_TXT_L}" stroke-opacity="0.55" stroke-width="1.3" '
@@ -346,8 +483,7 @@ def certificate(name):
                 over.append(g.text(lx, R_[3] - 14, "your group", 18, "end", ACC, font=FT, style="italic"))
                 lx -= tw_("your group", 18) + 14
                 over.append(f'<rect x="{lx - 26:.1f}" y="{R_[3] - 27:.1f}" width="26" height="14" rx="7" fill="{tint}" stroke="{ACC}" stroke-opacity="0.55" stroke-width="1.2"/>')
-                lab_ks, lab_soft, lab_name = sorted(gmem - {hl}), sorted(gmem), None
-                fade = 0.55
+                lab_ks, lab_soft, lab_name, lab_sub = sorted(gmem - {hl}), sorted(gmem), None, None
             else:                                  # bridges: ties leaving your group and the groups they reach
                 n_ = len(reached)
                 head = f"{gname}: ties to {n_} other group{'s' if n_ != 1 else ''}"
@@ -370,15 +506,26 @@ def certificate(name):
                 over.append(g.text(lx, R_[3] - 14, "your ties", 18, "end", T2, font=FT, style="italic"))
                 lx -= tw_("your ties", 18) + 12
                 over.append(g.line((lx - 30, R_[3] - 20), (lx, R_[3] - 20), ACC, 0.95, 3.0))
-                lab_ks, lab_soft = sorted(rep_name), sorted(rep_name)
-                lab_name = lambda k: net.NAME[k] if k == hl else rep_name.get(k, net.NAME[k])
-                fade = 0.6
+                reach_all = sorted({j for _, j in b_own + b_grp}, key=lambda j: (j not in rep_name, -net.deg[j]))
+                lab_ks, lab_soft, lab_name = reach_all, reach_all, None      # every ringed node named, its group alongside
+                lab_sub = lambda k: "" if k == hl or not groups_of(k) or home_group(k)[0] == net.NAME[k] else home_group(k)[0]
             body.append(g.text(R_[2], R_[1] + 36, head, 19, "end", T2, font=FT, style="italic"))
             body += under
-            body.append(f'<g opacity="{fade}">' + "".join(g.scene(vv, "soft2", extra=[g.pane(vv, ring, 0.06)] if ring else [])) + "</g>")
+            flat = []
+            if ring: flat.append(f'<polygon points="{pts(S2[ring])}" fill="{g.core}" fill-opacity="0.07"/>')
+            for i, j in net.E:
+                cc = i in g.CORE_ALL and j in g.CORE_ALL
+                st = frozenset((i, j)) in STRUCT_E
+                flat.append(g.line(S2[i], S2[j], g.core if cc else (STRUCT_COL if st else "#8fa0ae"),
+                                   0.55 if cc else (0.7 if st else 0.5), 1.5 if cc else (1.3 if st else 0.9)))
+            for k in range(len(net.P)):
+                cc = k in g.CORE_ALL
+                flat.append(f'<circle cx="{S2[k][0]:.1f}" cy="{S2[k][1]:.1f}" r="{max(3.0, R2[k] * 0.5):.1f}" '
+                            f'fill="{g.core if cc else "#ffffff"}" fill-opacity="{0.8 if cc else 1}" stroke="{g.core if cc else "#7d8c99"}" stroke-width="0.9"/>')
+            body.append("".join(flat))
             body += over
-            body += g.labels(vv, (R_[0], R_[1] + 50, R_[2], R_[3] - 40), [(R_[0], R_[1], R_[2], R_[1] + 50)], 19, 16,
-                             hl_pill=False, bold_core=True, only=lab_ks, soft=lab_soft, name_of=lab_name,
+            body += g.labels(vv, (R_[0], R_[1] + 50, R_[2], R_[3] - 40), [(R_[0], R_[1], R_[2], R_[1] + hdr_h)], 19, 16,
+                             hl_pill=False, bold_core=True, only=lab_ks, soft=lab_soft, name_of=lab_name, sub=lab_sub, sub_scale=0.85,
                              clear=g.obstacle_points(vv, [vv.proj(net.P[ring])[0]] if ring else []))
         g.dof, g.depth = dof, depth
 
@@ -448,11 +595,12 @@ def certificate(name):
         cx, cy = X0 + c_ * (cw + gap), y + r_ * 160
         undefined = key == "clu" and G.degree(hl) < 2
         rk = rank(key, hl, hi); frac = 1 - (rk - 1) / (_N - 1)
+        unranked = undefined or (key == "clu" and vals[hl] == 0)     # shared bottom value: a rank would flatter
         tx(cx, cy, SC(lab), 21 if FSC else 17, "start", T2, spacing=5 * SCSP, font=FS)
         tx(cx, cy + 46, "–" if undefined else fmt.format(vals[hl]), 40, "start", T, font=FD)
-        if not undefined: tx(cx + cw, cy + 46, f"#{rk}", 22, "end", ACC, font=FT)
+        if not unranked: tx(cx + cw, cy + 46, f"#{rk}", 22, "end", ACC, font=FT)
         col.append(g.line((cx, cy + 66), (cx + cw, cy + 66), FR, 0.35, 2))
-        if not undefined: col.append(g.line((cx, cy + 66), (cx + max(cw * frac, 3), cy + 66), ACC, 0.95, 3.2))
+        if not unranked: col.append(g.line((cx, cy + 66), (cx + max(cw * frac, 3), cy + 66), ACC, 0.95, 3.2))
         for m_, ln in enumerate(wrap(cap(hl), 21, cw, EM_TXT * 0.85)[:2]):
             tx(cx, cy + 98 + m_ * 26, ln, 21, "start", TC, font=FT, style="italic")
     y_end = y + 160 + 124
@@ -478,7 +626,8 @@ def to_pdf(svg_path, pdf_path, dpi):
 if a.all:
     os.makedirs(a.out, exist_ok=True)
     skip = {n.strip() for n in a.skip.split(",") if n.strip()}
-    todo = [n for n in net.NAME if (n in AWARDS if AWARDS else people.get(n, {}).get("person")) and n not in skip]
+    only = {n.strip() for n in a.only.split(",") if n.strip()}
+    todo = [n for n in net.NAME if (n in AWARDS if AWARDS else people.get(n, {}).get("person")) and n not in skip and (not only or n in only)]
     missing = [n for n in net.NAME if n not in people]
     if missing: print("not in people.json (skipped):", ", ".join(missing))
     with tempfile.TemporaryDirectory() as tmp:

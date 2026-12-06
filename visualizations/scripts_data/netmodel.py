@@ -187,13 +187,61 @@ def seg_x(p1, p2, p3, p4):
     return (d(p3, p4, p1) * d(p3, p4, p2) < 0) and (d(p1, p2, p3) * d(p1, p2, p4) < 0)
 
 
-def place_labels(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, placed, pad=(10, 1.15), obstacles=None, em=None):
+def octi_routes(p, rn, r, stub=14.0):
+    """Leader routes from node p to label rect r using only horizontal, vertical and 45-degree pieces, ending in a
+    short straight stub into the label's side (or top / bottom): diagonal-first and straight-first variants."""
+    cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+    if r[0] - p[0] >= stub + rn * 0.6:   q = np.array([r[0], cy]); qs = q - [stub, 0]
+    elif p[0] - r[2] >= stub + rn * 0.6: q = np.array([r[2], cy]); qs = q + [stub, 0]
+    elif cy < p[1]:                      q = np.array([cx, r[3]]); qs = q + [0, stub]
+    else:                                q = np.array([cx, r[1]]); qs = q - [0, stub]
+    p = np.asarray(p, float); dx, dy = qs - p; m = min(abs(dx), abs(dy)); sv = np.array([np.sign(dx) * m, np.sign(dy) * m])
+    out = []
+    for e in (p + sv, qs - sv):
+        pts = [p, e, qs, q]
+        clean = [pts[0]]
+        for pt in pts[1:]:
+            if np.linalg.norm(pt - clean[-1]) > 0.5: clean.append(pt)
+        merged = [clean[0]]                            # drop points on a straight run
+        for i in range(1, len(clean) - 1):
+            a_, b_ = clean[i] - merged[-1], clean[i + 1] - clean[i]
+            if abs(a_[0] * b_[1] - a_[1] * b_[0]) > 1e-6 or a_ @ b_ < 0: merged.append(clean[i])
+        merged.append(clean[-1])
+        if not any(len(o_) == len(merged) and all(np.allclose(u, w) for u, w in zip(o_, merged)) for o_ in out):
+            out.append(merged)
+    return out
+
+def route_pts(route, rn, step=4.0):
+    """Points every `step` along a route, starting at the node's rim."""
+    pts = []
+    for i in range(len(route) - 1):
+        a_, b_ = np.asarray(route[i], float), np.asarray(route[i + 1], float)
+        L = np.linalg.norm(b_ - a_)
+        if L < 1e-6: continue
+        t = np.arange(0, L, step) / L
+        seg = a_ + (b_ - a_) * t[:, None]
+        if i == 0: seg = seg[np.linalg.norm(seg - a_, axis=1) > rn * 1.1]
+        pts.append(seg)
+    pts.append(np.asarray(route[-1], float)[None, :])
+    return np.vstack(pts) if pts else None
+
+def in_rect(P, r, m=0.0):
+    return (P[:, 0] > r[0] - m) & (P[:, 0] < r[2] + m) & (P[:, 1] > r[1] - m) & (P[:, 1] < r[3] + m)
+
+def near_pts(P, Q, dmin):
+    """Any point of P within dmin of any point of Q (both densely sampled polylines)."""
+    for i in range(0, len(P), 256):
+        if (np.linalg.norm(P[i:i + 256, None, :] - Q[None, :, :], axis=2) < dmin).any(): return True
+    return False
+
+
+def place_labels(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, placed, pad=(10, 1.15), obstacles=None, em=None, near=()):
     """Greedy label placement around node discs. Returns [(k, text, rect, anchor, size, bold)].
     Penalises overlap with labels/avoid rects/node discs, bars under the label and leader crossings.
     With `obstacles` (N x 2 points sampled over everything drawn) labels are kept clear of the drawing:
     see place_labels_clear."""
     if obstacles is not None:
-        return place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, placed, pad, obstacles, em=em)
+        return place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, placed, pad, obstacles, em=em, near=near)
     node_rects = [(S[k][0] - Rn[k], S[k][1] - Rn[k], S[k][0] + Rn[k], S[k][1] + Rn[k]) for k in range(len(S))]
     out = []
     for k in ks:
@@ -221,14 +269,15 @@ def place_labels(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, plac
                 sc += 400 * sum(seg_rect(S[k], anchor, q) for q in placed)          # leader through another label
                 if best is None or sc < best[0]: best = (sc, r, anchor)
         _, r, anchor = best
-        placed.append(r); out.append((k, s, r, anchor, size, bold))
+        placed.append(r); out.append((k, s, r, anchor, size, bold, [S[k], anchor]))
     return out
 
 
-def place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, placed, pad, obstacles, margin=9, em=None):
+def place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d, placed, pad, obstacles, margin=9, em=None, near=()):
     """Labels never cover the drawing (obstacle points), other labels or avoid rects; each moves outwards only as far
     as needed, in any direction. Score: leader length + leader running over the drawing + bars crossed + pointing
-    inwards; leaders never cross. Labels may have several lines ("\\n")."""
+    inwards; leaders never cross. Labels may have several lines ("\\n").
+    near: minor labels that may sit on thin parts of the drawing (cost per covered cell) to stay close to their node."""
     O = np.asarray(obstacles, float)
     cell = 5.0
     gx0, gy0 = min(bounds[0], O[:, 0].min()) - 20, min(bounds[1], O[:, 1].min()) - 20
@@ -243,6 +292,11 @@ def place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d
         b0 = int(max(0, (r[1] - margin - gy0) // cell)); b1 = int(min(ny_, (r[3] + margin - gy0) // cell + 1))
         if a1 <= a0 or b1 <= b0: return False
         return II[b1, a1] - II[b0, a1] - II[b1, a0] + II[b0, a0] > 0
+    def covered(r):                                 # drawing cells under the rect (no margin)
+        a0 = int(max(0, (r[0] - gx0) // cell)); a1 = int(min(nx_, (r[2] - gx0) // cell + 1))
+        b0 = int(max(0, (r[1] - gy0) // cell)); b1 = int(min(ny_, (r[3] - gy0) // cell + 1))
+        if a1 <= a0 or b1 <= b0: return 0
+        return int(II[b1, a1] - II[b0, a1] - II[b1, a0] + II[b0, a0])
     def overdraw(p, q):                             # length (in cells) of the leader running over the drawing
         L = np.linalg.norm(q - p)
         if L < 1: return 0
@@ -258,6 +312,7 @@ def place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d
     wscale = (em / 0.52) if em else 1.0
     out = []
     ctr = np.median(S, axis=0)
+    done_pts = None                                 # sampled points of the leaders placed so far
     for k in ks:
         s, size, bold = label(k), size_of(k), bold_of(k)
         lines = s.split("\n")
@@ -275,21 +330,42 @@ def place_labels_clear(S, Rn, ks, label, size_of, bold_of, bounds, avoid, segs2d
                 r = (x0, y0, x0 + wdt, y0 + hgt)
                 if r[0] < bounds[0] or r[2] > bounds[2] or r[1] < bounds[1] or r[3] > bounds[3]: continue
                 clash = sum(ov(r, q) for q in avoid) + sum(ov(r, q) for q in placed)
-                anchor = np.array([min(max(S[k][0], r[0]), r[2]), min(max(S[k][1], r[1]), r[3])])
-                lead = np.linalg.norm(anchor - S[k])
-                sc = 0.55 * lead + 70 * max(0.0, 0.25 - float(d @ outward))
-                if clash or hits(r):
-                    fb = sc + 50 * clash ** 0.5 + 600
-                    if fallback is None or fb < fallback[0]: fallback = (fb, r, anchor)
-                    continue
-                if best is not None and sc >= best[0]: continue
-                start = S[k] + (anchor - S[k]) * min(1.0, Rn[k] * 1.1 / max(lead, 1e-9))
-                sc += 3.0 * overdraw(start, anchor)          # leader drawn over nodes / bars / pane
-                if best is not None and sc >= best[0]: continue
-                sc += 25 * crossings(S[k], anchor)
-                sc += 900 * sum(seg_x(S[k], anchor, S[o[0]], o[3]) for o in out)
-                sc += 600 * sum(seg_rect(S[k], anchor, q) for q in placed)
-                if best is None or sc < best[0]: best = (sc, r, anchor)
-        _, r, anchor = best if best is not None else fallback
-        placed.append(r); out.append((k, s, r, anchor, size, bold))
+                if not clash and done_pts is not None and in_rect(done_pts, r, 4).any():
+                    clash = 1                               # the label would sit on an earlier leader
+                own_free = (r[2] < S[k][0] - Rn[k] * 1.2 or r[0] > S[k][0] + Rn[k] * 1.2 or
+                            r[3] < S[k][1] - Rn[k] * 1.2 or r[1] > S[k][1] + Rn[k] * 1.2)      # rect leaves its node visible
+                on_node = bool(((S[:, 0] + Rn * 0.6 > r[0]) & (S[:, 0] - Rn * 0.6 < r[2]) &
+                                (S[:, 1] + Rn * 0.6 > r[1]) & (S[:, 1] - Rn * 0.6 < r[3])).any()) if k in near else True
+                pen = 0.0
+                if k in near and not clash and own_free and not on_node:
+                    pen = 5.0 * covered(r)                  # minor label: may lie on thin lines (cost per covered cell)
+                    soft_ok = True
+                else:
+                    soft_ok = False
+                hard = clash or (not soft_ok and hits(r))
+                for route in octi_routes(S[k], Rn[k], r):
+                    L = sum(np.linalg.norm(route[i + 1] - route[i]) for i in range(len(route) - 1))
+                    sc = 0.55 * L + 70 * max(0.0, 0.25 - float(d @ outward)) + 10 * (len(route) - 2) + pen
+                    if hard:
+                        fb = sc + 50 * clash ** 0.5 + 600
+                        if fallback is None or fb < fallback[0]: fallback = (fb, r, route)
+                        continue
+                    if best is not None and sc >= best[0]: continue
+                    P_ = route_pts(route, Rn[k])            # sampled leader, from the node's rim
+                    if P_ is not None and len(P_):
+                        if done_pts is not None and near_pts(P_, done_pts, 4.0): continue        # touches / crosses a leader
+                        if any(in_rect(P_, q, 2).any() for q in placed + list(avoid)): continue  # runs through a label
+                        jx = ((P_[:, 0] - gx0) / cell).astype(int).clip(0, nx_ - 1); jy = ((P_[:, 1] - gy0) / cell).astype(int).clip(0, ny_ - 1)
+                        sc += 3.0 * float(occ[jy, jx].sum()) * 4.0 / cell      # leader drawn over the drawing
+                        dn = np.linalg.norm(P_[:, None, :] - S[None, :, :], axis=2) < Rn[None, :] * 0.9
+                        dn[:, k] = False
+                        sc += 60 * int(dn.any(axis=0).sum())                      # leader across another node
+                    if best is not None and sc >= best[0]: continue
+                    sc += 25 * sum(crossings(route[i], route[i + 1]) for i in range(len(route) - 1))
+                    if best is None or sc < best[0]: best = (sc, r, route)
+        _, r, route = best if best is not None else fallback
+        anchor = route[-1]
+        P_ = route_pts(route, Rn[k])
+        if P_ is not None and len(P_): done_pts = P_ if done_pts is None else np.vstack([done_pts, P_])
+        placed.append(r); out.append((k, s, r, anchor, size, bold, route))
     return out

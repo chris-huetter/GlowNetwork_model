@@ -1,0 +1,16 @@
+{
+ "_comment": "Groups for the certificates (top view = your group, side view = your group's bridges to other groups). Draft read from the network structure: please correct. lead = node the group forms around (PI or unit node); members = node names as in node_names.json. also = lab members who are not in the model (also_at = their affiliation): counted in the group header as e.g. '13 members: 10 LBI, 3 CeMM', never named or drawn. A person may be in several groups; the first group listing them (file order) is their home group. The mobs (QuantMed, TransMed, i2O, VR+Tech) are subgroups of the Menche Lab: listed before it, so a mob stays its members' home group.",
+ "groups": {
+  "Guthrie Lab":    {"lead": "Julia", "members": ["Iker", "Maissa", "Marlene", "Pauline"], "also": []},
+  "Rendeiro Lab":   {"lead": "André", "members": ["Ariadna", "Ernesto", "Iva", "Parijat", "Samir", "Shrestha", "Simon", "Tamás", "Yimin"], "also": ["Lisa Kleißl", "Clemens Kohl", "Charlotte Westhoven"], "also_at": "CeMM"},
+  "Geist Lab":      {"lead": "Barbara", "members": ["Alexander", "Joel F."], "also": ["Aleksa Lazarevic", "Andreea Pavel", "Adna Smajlovic", "Dato Tsomaia"], "also_at": "MedUni Wien"},
+  "Angermayr Team": {"lead": "Andreas", "members": ["Annette"], "also": []},
+  "QuantMed":       {"lead": "QuantMed", "members": ["Arndt", "Chloé", "Enes", "Felix", "Inchi", "Joel H."], "also": []},
+  "TransMed":       {"lead": "TransMed", "members": ["Aryan", "Chloé", "Cristian", "Daniel", "Emma", "Enes", "Iker", "Joel H.", "Maissa", "Mathilde", "Michel"], "also": []},
+  "i2O":            {"lead": "i2O", "members": ["Aryan", "Celine", "Chloé", "Cristian", "Daniel", "Emma", "Ines", "Joel H.", "Marlene", "Toastee", "Zuzanna"], "also": []},
+  "VR+Tech":        {"lead": "VR+Tech", "members": ["Andreas", "Chris", "Martin", "Paulina", "Philipp", "Spirchman"], "also": []},
+  "Menche Lab":     {"lead": "Jörg", "members": ["Sebastian D.", "Simon", "Varun", "QuantMed", "Arndt", "Chloé", "Enes", "Felix", "Inchi", "Joel H.", "TransMed", "Aryan", "Cristian", "Daniel", "Emma", "Iker", "Maissa", "Mathilde", "Michel", "i2O", "Celine", "Ines", "Marlene", "Toastee", "Zuzanna", "VR+Tech", "Chris", "Martin", "Paulina", "Philipp", "Spirchman"], "also": []},
+  "Partnerships":   {"lead": "Peter", "members": ["Network Partners", "Partner Organisations", "Spinoffs"], "also": []},
+  "LBI Leadership": {"lead": "LBI", "members": [], "also": []}
+ }
+}
