@@ -1,0 +1,388 @@
+{
+ "_comment": "Certificate data per node (key = node name in node_names.json). person=false: no certificate. Empty title/citation -> generated text from the network (node number, links, neighbours).",
+ "Alexander": {
+  "person": true,
+  "full_name": "Alexander Grentner",
+  "role": "Predoctoral Fellow",
+  "title": "",
+  "citation": ""
+ },
+ "Andre": {
+  "person": true,
+  "full_name": "Andre",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Andreas": {
+  "person": true,
+  "full_name": "Andreas",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Annette": {
+  "person": true,
+  "full_name": "Annette",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Ariadna": {
+  "person": true,
+  "full_name": "Ariadna",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Arndt": {
+  "person": true,
+  "full_name": "Arndt",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Aryan": {
+  "person": true,
+  "full_name": "Aryan",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Barbara": {
+  "person": true,
+  "full_name": "Barbara",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Celine": {
+  "person": true,
+  "full_name": "Celine",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Chloé": {
+  "person": true,
+  "full_name": "Chloé",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Chris": {
+  "person": true,
+  "full_name": "Chris",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "LBI": {
+  "person": false,
+  "full_name": "LBI",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Cristian": {
+  "person": true,
+  "full_name": "Cristian",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Daniel": {
+  "person": true,
+  "full_name": "Daniel",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Emma": {
+  "person": true,
+  "full_name": "Emma",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Enes": {
+  "person": true,
+  "full_name": "Enes",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Ernesto": {
+  "person": true,
+  "full_name": "Ernesto",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Felix": {
+  "person": true,
+  "full_name": "Felix",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "i2O": {
+  "person": false,
+  "full_name": "i2O",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Iker": {
+  "person": true,
+  "full_name": "Iker",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Inchi": {
+  "person": true,
+  "full_name": "Inchi",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Ines": {
+  "person": true,
+  "full_name": "Ines",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Iva": {
+  "person": true,
+  "full_name": "Iva",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Joel F.": {
+  "person": true,
+  "full_name": "Joel F.",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Joel H.": {
+  "person": true,
+  "full_name": "Joel H.",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Julia": {
+  "person": true,
+  "full_name": "Julia",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Jörg": {
+  "person": true,
+  "full_name": "Jörg",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Maissa": {
+  "person": true,
+  "full_name": "Maissa",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Marlene": {
+  "person": true,
+  "full_name": "Marlene",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Martin": {
+  "person": true,
+  "full_name": "Martin",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Mathilde": {
+  "person": true,
+  "full_name": "Mathilde",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Michel": {
+  "person": true,
+  "full_name": "Michel",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Network Partners": {
+  "person": false,
+  "full_name": "Network Partners",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Parijat": {
+  "person": true,
+  "full_name": "Parijat",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Partner Organisations": {
+  "person": false,
+  "full_name": "Partner Organisations",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Paulina": {
+  "person": true,
+  "full_name": "Paulina",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Pauline": {
+  "person": true,
+  "full_name": "Pauline",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Peter": {
+  "person": true,
+  "full_name": "Peter",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Philipp": {
+  "person": true,
+  "full_name": "Philipp",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "QuantMed": {
+  "person": false,
+  "full_name": "QuantMed",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Scientific Advisory Board": {
+  "person": false,
+  "full_name": "Scientific Advisory Board",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Samir": {
+  "person": true,
+  "full_name": "Samir",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Sebastian D.": {
+  "person": true,
+  "full_name": "Sebastian D.",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Shrestha": {
+  "person": true,
+  "full_name": "Shrestha",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Simon": {
+  "person": true,
+  "full_name": "Simon",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Spinoffs": {
+  "person": false,
+  "full_name": "Spinoffs",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Spirchman": {
+  "person": true,
+  "full_name": "Spirchman",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Stefan Thurner": {
+  "person": true,
+  "full_name": "Stefan Thurner",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Tamas": {
+  "person": true,
+  "full_name": "Tamas",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Toastee": {
+  "person": true,
+  "full_name": "Toastee",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "TransMed": {
+  "person": false,
+  "full_name": "TransMed",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Varun": {
+  "person": true,
+  "full_name": "Varun",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "VR+Tech": {
+  "person": false,
+  "full_name": "VR+Tech",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Yimin": {
+  "person": true,
+  "full_name": "Yimin",
+  "role": "",
+  "title": "",
+  "citation": ""
+ },
+ "Zuzanna": {
+  "person": true,
+  "full_name": "Zuzanna",
+  "role": "",
+  "title": "",
+  "citation": ""
+ }
+}
