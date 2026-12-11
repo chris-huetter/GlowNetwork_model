@@ -9,7 +9,7 @@ and citation; people.json gives the person flag, role and fallbacks; anything st
 from the network. The camera turns to each person's node (least occluded view, node in front).
 
 usage: python render_cert.py model.3dm --node Alexander out.svg          # one certificate (SVG)
-       python render_cert.py model.3dm --all certificates/              # every person -> PDF (450 dpi)
+       python render_cert.py model.3dm --all certificates/              # every person -> print PDF (600 dpi art, vector text)
 """
 import argparse, csv, json, networkx as nx, math, os, random, re, subprocess, tempfile, unicodedata
 import numpy as np
@@ -33,7 +33,7 @@ ap.add_argument("--header", default="LBI-NetMed  ·  Christmas Awards 2026")
 ap.add_argument("--title", default="Award of the Season", help="title; a | splits it into two lines")
 ap.add_argument("--place-date", default="Vienna  ·  December 2026")
 ap.add_argument("--signed", default="LBI-NetMed")
-ap.add_argument("--dpi", type=int, default=450)
+ap.add_argument("--dpi", type=int, default=600)
 ap.add_argument("--skip", default="", help="comma-separated node names to leave out with --all")
 ap.add_argument("--only", default="", help="comma-separated node names: with --all, render just these")
 ap.add_argument("--fonts", default="caslon", choices=["caslon", "bodoni", "hoefler", "didot", "avenir"], help="type pairing")
@@ -617,11 +617,9 @@ def slug(s):
     return re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_")
 
 def to_pdf(svg_path, pdf_path, dpi):
-    from PIL import Image
-    png = svg_path[:-4] + ".png"
-    subprocess.run(["rsvg-convert", "-w", str(round(297 / 25.4 * dpi)), "-h", str(round(210 / 25.4 * dpi)), svg_path, "-o", png], check=True)
-    Image.open(png).convert("RGB").save(pdf_path, resolution=dpi, quality=95, subsampling=0, title="LBI GlowNetwork certificate")
-    os.remove(png)
+    """Print PDF: artwork as a lossless image at dpi, all text as vector type (see print_pdf.py)."""
+    from print_pdf import make_print_pdf
+    make_print_pdf(svg_path, pdf_path, dpi)
 
 if a.all:
     os.makedirs(a.out, exist_ok=True)
