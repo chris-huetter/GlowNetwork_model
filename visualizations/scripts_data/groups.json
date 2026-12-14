@@ -12,6 +12,7 @@
   "Menche Lab":     {"lead": "Jörg", "members": ["Sebastian D.", "Simon", "Varun", "QuantMed", "Arndt", "Chloé", "Enes", "Felix", "Inchi", "Joel H.", "TransMed", "Aryan", "Cristian", "Daniel", "Emma", "Iker", "Maissa", "Mathilde", "Michel", "i2O", "Celine", "Ines", "Marlene", "Toastee", "Zuzanna", "VR+Tech", "Chris", "Martin", "Paulina", "Philipp", "Spirchman"], "also": []},
   "Partnerships":   {"lead": "Peter", "members": ["Network Partners", "Partner Organisations", "Spinoffs"], "also": []},
   "LBI Leadership": {"lead": "LBI", "members": [], "also": []},
-  "Zagrovic Lab (MPL)": {"lead": null, "members": ["Christian"], "also": [], "head": "Zagrovic Lab, Max Perutz Labs  ·  extended node"}
+  "Zagrovic Lab (MPL)": {"lead": null, "members": ["Christian"], "also": [], "head": "Zagrovic Lab, Max Perutz Labs  ·  extended node"},
+  "UC Berkeley (rotation)": {"lead": null, "members": ["Ayati"], "also": [], "head": "UC Berkeley  ·  rotation student  ·  extended node"}
  }
 }

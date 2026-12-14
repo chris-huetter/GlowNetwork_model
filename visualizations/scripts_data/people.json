@@ -393,5 +393,14 @@
   "citation": "",
   "guest_of": "Jörg",
   "note": "extended node: not in the physical model; shared master student, Zagrovic Lab (Max Perutz Labs)"
+ },
+ "Ayati": {
+  "person": true,
+  "full_name": "Ayati Sharma",
+  "role": "",
+  "title": "",
+  "citation": "",
+  "guest_of": "Varun",
+  "note": "extended node: not in the physical model; one-month rotation student at the LBI, UC Berkeley"
  }
 }
