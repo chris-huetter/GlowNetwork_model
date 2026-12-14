@@ -37,7 +37,7 @@ class Glow:
         s.D = dark; s.node_scale, s.bar_scale = node_scale, bar_scale
         s.FONT = font
         s.EM = None                                     # average glyph width of the label font (None: Helvetica estimate)
-        s.TXT, s.TXT2, s.LEAD = ("#e9eef2", "#9eabb7", "#a9b6c2") if dark else ("#20262c", "#68737e", "#5f6a75")
+        s.TXT, s.TXT2, s.LEAD = ("#e9eef2", "#9eabb7", "#a9b6c2") if dark else ("#20262c", "#3f4a55", "#4b5661")
         s.HALO = "#1a1f25" if dark else "#f2f3f5"
         s.ACC = s.neon if dark else s.neon_dk
         s.defs, s.body, s._gid = [], [], 0
@@ -64,6 +64,7 @@ class Glow:
 
     def text(s, x, y, t, size=22, anchor="start", col=None, weight="normal", halo=0, spacing=0, font=None, style="normal", extra="", tail=""):
         col = col or s.TXT
+        size = max(size, getattr(s, "MIN_TEXT", 0))      # print floor (render_cert: 23 units = 6.5 pt)
         ls = f' letter-spacing="{spacing}"' if spacing else ""
         fs = f' font-style="{style}"' if style != "normal" else ""
         tag = (f'<text x="{f2(x)}" y="{f2(y)}" font-family="{font or s.FONT}" font-size="{size}" font-weight="{weight}"{fs} '
@@ -147,7 +148,7 @@ class Glow:
         return "".join(f'<circle cx="{S[k][0]:.1f}" cy="{S[k][1]:.1f}" r="{Rn[k] * 1.05:.1f}" fill="none" stroke="{s.ACC}" '
                        f'stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="3 3"/>' for k in nodes)
 
-    def path_overlay(s, v, path, label=None, size=20):
+    def path_overlay(s, v, path, label=None, size=24):
         """Dashed shortest path through the node centres, hop count at its middle."""
         S, _ = v.proj(s.net.P[path])
         out = [f'<polyline points="{pts(S)}" fill="none" stroke="#ffffff" stroke-opacity="0.9" stroke-width="5" stroke-linejoin="round"/>',
@@ -367,7 +368,7 @@ class Glow:
         soft = set(soft) | (set(s.NBS) if only is None else set())        # names in the softer accent colour
         name_of = name_of or (lambda k: net.NAME[k])
         if bold_core:                                   # certificate: neighbours big, core-only nodes small
-            size_of = lambda k: big + 4 if k == hl else (big if k in s.NBS else (small - 3 if k in faint else small))
+            size_of = lambda k: big + 4 if k == hl else (big if k in s.NBS else (max(small - 3, getattr(s, "MIN_TEXT", 0)) if k in faint else small))
             bold_of = lambda k: k == hl
         else:
             size_of = lambda k: big + 4 if k == hl else (big if net.deg[k] >= 5 else small)
@@ -389,7 +390,7 @@ class Glow:
                 pts_ = [np.asarray(p_, float) for p_ in route]
                 pts_[0] = S[k] + unit(pts_[1] - pts_[0]) * Rn[k] * 0.6; start = pts_[0]
                 pl_ = " ".join(f"{f2(p_[0])},{f2(p_[1])}" for p_ in pts_)
-                w_ = (1.6 if hot else 1.2) * s.ls
+                w_ = (1.9 if hot else 1.5) * s.ls                        # no hairlines: they break up in print
                 out.append(f'<polyline points="{pl_}" fill="none" stroke="{s.HALO}" stroke-opacity="0.85" stroke-width="{w_ + 3:.2f}" '
                            f'stroke-linejoin="miter" stroke-linecap="butt"/>')
                 out.append(f'<polyline points="{pl_}" fill="none" stroke="{lc}" stroke-opacity="{0.9 if cor else 1}" stroke-width="{w_:.2f}" '
@@ -408,7 +409,7 @@ class Glow:
                 elif not hl_pill and k in soft: col = hexmix(s.ACC, s.TXT, 0.45)     # neighbours: softer
                 elif k in faint: col = s.TXT2                                         # two steps away: quieter
                 else: col = s.TXT
-                tail = (f'<tspan dx="{size * 0.35:.1f}" font-size="{size * sub_scale:.1f}" font-style="italic" font-weight="normal" '
+                tail = (f'<tspan dx="{size * 0.35:.1f}" font-size="{max(size * sub_scale, getattr(s, 'MIN_TEXT', 0)):.1f}" font-style="italic" font-weight="normal" '
                         f'fill="{s.TXT2}">{esc(sub(k))}</tspan>') if sub else ""
                 lines = LINES[k]; lh = size * 1.15
                 left = clear is not None and r[2] <= S[k][0]          # label left of its node: right-aligned

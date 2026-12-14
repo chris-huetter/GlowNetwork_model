@@ -384,5 +384,14 @@
   "role": "",
   "title": "",
   "citation": ""
+ },
+ "Christian": {
+  "person": true,
+  "full_name": "Christian Stelmach",
+  "role": "",
+  "title": "",
+  "citation": "",
+  "guest_of": "Jörg",
+  "note": "extended node: not in the physical model; shared master student, Zagrovic Lab (Max Perutz Labs)"
  }
 }

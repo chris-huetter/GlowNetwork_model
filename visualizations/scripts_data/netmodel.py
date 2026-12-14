@@ -94,6 +94,38 @@ class Net:
     def index(self, name):
         return self.NAME.index(name)
 
+    def add_node(self, name, anchor, like=None):
+        """An extended node (someone outside the physical model) on a new link to node `anchor`: one bar length away,
+        in the direction with the most room (away from other nodes and bars), leaning outwards and level."""
+        P, a = self.P, self.P[anchor]
+        L = float(np.median([self.length(i, j) for i, j in self.E]))
+        like = int(np.argmin(self.NODE_R)) if like is None else like          # the solid of a small person node
+        def seg_d(q, A, B):
+            ab = B - A; t = np.clip(np.dot(q - A, ab) / max(np.dot(ab, ab), 1e-9), 0, 1)
+            return float(np.linalg.norm(q - (A + t * ab)))
+        out_ = unit(a - self.c) if np.linalg.norm(a - self.c) > 1e-6 else np.array([1.0, 0, 0])
+        best = None
+        for el in (-20, -10, 0, 10, 20):
+            for az in range(0, 360, 10):
+                e_, z_ = np.radians(el), np.radians(az)
+                d = np.array([np.cos(e_) * np.cos(z_), np.cos(e_) * np.sin(z_), np.sin(e_)])
+                q = a + d * L
+                dn = np.linalg.norm(P - q, axis=1); dn[anchor] = np.inf
+                room = min(dn.min(), 1.5 * min(seg_d(q, P[i], P[j]) for i, j in self.E if anchor not in (i, j)))
+                # the new bar itself should pass clear of other nodes
+                clear = min((seg_d(P[m], a, q) for m in range(len(P)) if m != anchor), default=L)
+                score = min(room, 2 * clear) + 0.25 * L * float(np.dot(d, out_)) - 0.4 * abs(el)
+                if best is None or score > best[0]: best = (score, q)
+        q = best[1]; k = len(P)
+        self.P = np.vstack([P, q]); self.NAME.append(name); self.E.append((anchor, k))
+        self.deg = np.append(self.deg, 1); self.deg[anchor] += 1
+        V, F = self.POLY[like]; self.POLY.append((V - P[like] + q, F))
+        self.NODE_R = np.append(self.NODE_R, self.NODE_R[like]); self.NODE_IN = self.NODE_R / ICO_RATIO
+        self.bmin, self.bmax = self.P.min(0), self.P.max(0); self.c = (self.bmin + self.bmax) / 2
+        b0, b1 = self.bmin, self.bmax
+        self.corners = np.array([[x, y, z] for x in (b0[0], b1[0]) for y in (b0[1], b1[1]) for z in (b0[2], b1[2])])
+        return k
+
     def neighbours(self, k):
         return sorted({j for e in self.E if k in e for j in e if j != k}, key=lambda j: self.NAME[j].lower())
 
